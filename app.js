@@ -599,9 +599,40 @@ function toast(msg, ms = 2500) {
 }
 
 // ============================================================
+// 新しい版が公開されていたら自動で読み込み直す
+// ============================================================
+const WATCH_FILES = ['./', 'app.js', 'style.css', 'config.js'];
+let bootFingerprint = null;
+
+async function fingerprint() {
+  try {
+    const texts = await Promise.all(WATCH_FILES.map((u) =>
+      fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : ''))));
+    return texts.join('\u0000');
+  } catch {
+    return null; // 電波が無いときは確認しない
+  }
+}
+
+async function reloadIfUpdated() {
+  if (!bootFingerprint || current) return false;
+  const now = await fingerprint();
+  if (now && now !== bootFingerprint) {
+    location.reload();
+    return true;
+  }
+  return false;
+}
+
+// ============================================================
 // 起動
 // ============================================================
 async function main() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  }
+  fingerprint().then((f) => { bootFingerprint = f; });
+
   if (!SUPABASE_URL.startsWith('https://') || SUPABASE_KEY.startsWith('YOUR_')) {
     show('config');
     return;
@@ -633,6 +664,7 @@ async function main() {
       setPartnerOffline(); // 戻ってきた時に古い表示が残らないように一旦リセット
       return;
     }
+    if (await reloadIfUpdated()) return;
     tickClock();
     if (!pairId) return;
     if (!channel || channel.state !== 'joined') await connect();

@@ -25,6 +25,7 @@
 - `style.css` … 見た目
 - `app.js` … 動き（ログイン・ペアリング・お絵描き・同期）
 - `config.js` … Supabase の接続先
+- `sw.js` … Service Worker（毎回最新版を確認・電波が無いときは前回のファイルで起動）
 - `supabase/schema.sql` … データベースとアクセスルールの設定
 
 ## Supabase の設定手順
