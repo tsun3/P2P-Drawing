@@ -45,6 +45,14 @@ create table if not exists public.strokes (
 );
 create index if not exists strokes_pair_created_idx on public.strokes(pair_id, created_at);
 
+-- ---------- アプリ（ログイン済みユーザー）に表の使用を許可 ----------
+-- どの「行」を触れるかは、下のアクセスルール（RLS）でさらに絞り込む
+grant usage on schema public to authenticated;
+grant select                 on public.pairs        to authenticated;
+grant select                 on public.pair_members to authenticated;
+grant select, insert, update on public.screens      to authenticated;
+grant select, insert, delete on public.strokes      to authenticated;
+
 -- ---------- 補助関数 ----------
 
 -- ログイン中の人が所属するペアのID
