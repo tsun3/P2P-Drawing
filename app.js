@@ -8,6 +8,8 @@ const COLORS = ['#1c1c1e', '#ffffff', '#ff3b5c', '#ff8fb1', '#2f7bff', '#34c759'
 const SIZES = [0.008, 0.014, 0.026];      // 線の太さ（画面の幅に対する割合）
 const SIZE_DOTS = [6, 10, 16];            // ツールバーに出す丸の大きさ(px)
 const SEND_INTERVAL_MS = 40;              // 描いている途中の線を送る間隔
+const PING_MS = 4000;                     // 「見てるよ」を送る間隔
+const OFFLINE_AFTER_MS = 10000;           // これだけ「見てるよ」が来なければオフライン扱い
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['loading', 'config', 'pair', 'main'];
@@ -43,6 +45,8 @@ let sendTimer = null;
 let waitTimer = null;
 let drawingTimer = null;
 let partnerOnline = false;
+let partnerLastSeen = 0;
+let pingTimer = null;
 let partnerDrawing = false;
 let bgPath = null;
 
@@ -210,6 +214,15 @@ const HANDLERS = {
       toast('相手が背景を変えてくれたよ');
     }
   },
+  // 相手が画面を見ている合図（ask=true なら「そっちはいる？」の問いかけ）
+  ping({ ask }) {
+    markPartnerSeen();
+    if (ask && isVisible()) send('ping');
+  },
+  // 相手が画面を離れた合図
+  away() {
+    setPartnerOffline();
+  },
   joined() {
     if (!partnerId) loadMembers();
   },
@@ -223,19 +236,18 @@ const HANDLERS = {
 function connect() {
   if (channel) sb.removeChannel(channel);
   channel = sb.channel('pair:' + pairId, {
-    config: { private: true, broadcast: { self: false }, presence: { key: me } },
+    config: { private: true, broadcast: { self: false } },
   });
   for (const [event, fn] of Object.entries(HANDLERS)) {
     channel.on('broadcast', { event }, ({ payload }) => fn(payload || {}));
   }
-  channel.on('presence', { event: 'sync' }, updatePresence);
 
   channelReady = new Promise((resolve) => {
     const timer = setTimeout(resolve, 8000);
     channel.subscribe(async (status, err) => {
       if (status === 'SUBSCRIBED') {
         clearTimeout(timer);
-        await channel.track({ at: Date.now() });
+        startHeartbeat();   // つながるたびに（再接続も含む）「見てるよ」を開始
         resolve();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         console.warn('realtime', status, err);
@@ -245,13 +257,42 @@ function connect() {
   return sb.realtime.setAuth().then(() => channelReady);
 }
 
-function updatePresence() {
-  const state = channel ? channel.presenceState() : {};
-  partnerOnline = !!(partnerId && state[partnerId] && state[partnerId].length);
-  renderStatus();
+// ---- オンライン表示 ----
+// 画面を見ている間は数秒おきに「見てるよ(ping)」を送り、離れた瞬間に「離れたよ(away)」を送る。
+// away を送れずに消えた場合（電波切れ等）も、ping が途切れて OFFLINE_AFTER_MS 後にオフラインになる。
+const isVisible = () => document.visibilityState === 'visible';
+
+function startHeartbeat() {
+  clearInterval(pingTimer);
+  pingTimer = null;
+  if (!pairId || !isVisible()) return;
+  send('ping', { ask: true });
+  pingTimer = setInterval(() => send('ping'), PING_MS);
+}
+
+function stopHeartbeat() {
+  clearInterval(pingTimer);
+  pingTimer = null;
+  send('away');
+}
+
+function markPartnerSeen() {
+  partnerLastSeen = Date.now();
+  if (!partnerOnline) { partnerOnline = true; renderStatus(); }
+}
+
+function setPartnerOffline() {
+  partnerLastSeen = 0;
+  partnerDrawing = false;
+  if (partnerOnline) { partnerOnline = false; renderStatus(); }
+}
+
+function checkPartnerTimeout() {
+  if (partnerOnline && Date.now() - partnerLastSeen > OFFLINE_AFTER_MS) setPartnerOffline();
 }
 
 function setPartnerDrawing() {
+  markPartnerSeen();
   partnerDrawing = true;
   renderStatus();
   clearTimeout(drawingTimer);
@@ -357,6 +398,7 @@ function toastPair(msg) {
 }
 
 async function leavePair() {
+  clearInterval(pingTimer);
   send('left');
   await sb.rpc('leave_pair');
   if (channel) sb.removeChannel(channel);
@@ -376,7 +418,8 @@ async function enterMain() {
   show('main');
   if (firstTime) resize();
   await Promise.all([loadStrokes(), loadBackground()]);
-  updatePresence();
+  renderStatus();
+  send('ping', { ask: true });
 }
 
 async function loadStrokes() {
@@ -577,17 +620,23 @@ async function main() {
   tickClock();
   applyClock();
   setInterval(tickClock, 10000);
+  setInterval(checkPartnerTimeout, 1000);
+  // ページが閉じられる時も「離れたよ」
+  window.addEventListener('pagehide', () => { if (pairId) send('away'); });
   window.addEventListener('resize', resize);
 
   // アプリに戻ってきたら、見逃した分を読み直す
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'hidden') {
       if (current) finishStroke();
+      stopHeartbeat();
+      setPartnerOffline(); // 戻ってきた時に古い表示が残らないように一旦リセット
       return;
     }
     tickClock();
     if (!pairId) return;
     if (!channel || channel.state !== 'joined') await connect();
+    else startHeartbeat();
     if (partnerId) { await loadStrokes(); await loadBackground(); }
     else await loadMembers();
   });
