@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>P2P Drawing</title>
+  <meta name="theme-color" content="#1c1c1e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="P2P Drawing">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 読み込み中 -->
+  <section id="screen-loading" class="screen center">
+    <div class="spinner"></div>
+  </section>
+
+  <!-- 設定がまだ -->
+  <section id="screen-config" class="screen center hidden">
+    <div class="card">
+      <h1>設定がまだです</h1>
+      <p><code>config.js</code> に Supabase の URL とキーを入れてください。</p>
+    </div>
+  </section>
+
+  <!-- ペアリング -->
+  <section id="screen-pair" class="screen center hidden">
+    <div class="card">
+      <div class="logo">✍️</div>
+      <h1>P2P Drawing</h1>
+      <p class="muted">相手とつながって、お互いの画面に落書きしよう</p>
+
+      <div id="pair-start">
+        <button id="btn-create" class="primary wide">ペアを作る</button>
+        <div class="divider"><span>または</span></div>
+        <form id="form-join">
+          <input id="input-code" inputmode="latin" autocomplete="off" autocapitalize="characters"
+                 maxlength="6" placeholder="招待コード（6文字）">
+          <button class="wide" type="submit">コードで参加</button>
+        </form>
+      </div>
+
+      <div id="pair-waiting" class="hidden">
+        <p>このコードを相手に送ってね</p>
+        <div id="pair-code" class="code"></div>
+        <button id="btn-share" class="primary wide">コードを送る</button>
+        <p class="muted small"><span class="spinner inline"></span> 相手の参加を待っています…</p>
+        <button id="btn-cancel-pair" class="link">やめる</button>
+      </div>
+
+      <p id="pair-error" class="error"></p>
+      <p id="install-hint" class="muted small hidden">
+        💡 先に Safari の共有ボタン →「ホーム画面に追加」をして、ホーム画面のアイコンから開いてからペアを作ってください。
+      </p>
+    </div>
+  </section>
+
+  <!-- メイン（お絵描き） -->
+  <section id="screen-main" class="screen hidden">
+    <div id="bg"></div>
+    <div id="clock">
+      <div id="clock-date"></div>
+      <div id="clock-time"></div>
+    </div>
+    <canvas id="canvas"></canvas>
+
+    <div id="status">
+      <span id="status-dot"></span><span id="status-text">相手はオフライン</span>
+    </div>
+
+    <div id="toolbar">
+      <button id="tool-clear" class="tool" aria-label="全部消す">✕</button>
+      <button id="tool-undo" class="tool" aria-label="1つ戻す">↶</button>
+      <div id="colors"></div>
+      <button id="tool-size" class="tool" aria-label="太さ"><span id="size-dot"></span></button>
+      <button id="tool-eraser" class="tool" aria-label="消しゴム">⌫</button>
+      <button id="tool-menu" class="tool" aria-label="メニュー">⋯</button>
+    </div>
+
+    <div id="sheet-backdrop" class="hidden"></div>
+    <div id="sheet" class="hidden">
+      <button id="menu-bg-partner" class="sheet-item">🖼️ 相手の背景を変える</button>
+      <button id="menu-bg-mine" class="sheet-item">🌄 自分の背景を変える</button>
+      <button id="menu-clock" class="sheet-item">🕒 時計を表示：<span id="menu-clock-state"></span></button>
+      <button id="menu-leave" class="sheet-item danger">ペアを解除する</button>
+      <button id="menu-close" class="sheet-item muted">閉じる</button>
+    </div>
+    <input id="file-input" type="file" accept="image/*" hidden>
+    <div id="toast" class="hidden"></div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
