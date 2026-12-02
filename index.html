@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>P2P Drawing</title>
-  <meta name="theme-color" content="#1c1c1e">
+  <meta name="theme-color" content="#0b0b14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,6 +15,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- 使い回すアイコン -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M20 20H9l-4.5-4.5a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l4.2 4.2a2 2 0 0 1 0 2.8L12.5 19"/><path d="m8.5 9 6.5 6.5"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3" class="fill"/><circle cx="12" cy="12" r="1.3" class="fill"/><circle cx="18.5" cy="12" r="1.3" class="fill"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20Z"/></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M10.5 6.5 12 5a4.2 4.2 0 0 1 6 6l-1.5 1.5M13.5 17.5 12 19a4.2 4.2 0 0 1-6-6l1.5-1.5M4 4l16 16"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5.5 13.5v5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-5"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ペアリング画面などの背景（ゆっくり漂う光） -->
+  <div id="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+
   <!-- 読み込み中 -->
   <section id="screen-loading" class="screen center">
     <div class="spinner"></div>
@@ -22,40 +40,40 @@
 
   <!-- 設定がまだ -->
   <section id="screen-config" class="screen center hidden">
-    <div class="card">
+    <div class="card glass">
       <h1>設定がまだです</h1>
-      <p><code>config.js</code> に Supabase の URL とキーを入れてください。</p>
+      <p class="muted"><code>config.js</code> に Supabase の URL とキーを入れてください。</p>
     </div>
   </section>
 
   <!-- ペアリング -->
   <section id="screen-pair" class="screen center hidden">
-    <div class="card">
-      <div class="logo">✍️</div>
+    <div class="card glass">
+      <img class="logo" src="icons/icon-192.png" alt="">
       <h1>P2P Drawing</h1>
       <p class="muted">相手とつながって、お互いの画面に落書きしよう</p>
 
       <div id="pair-start">
-        <button id="btn-create" class="primary wide">ペアを作る</button>
+        <button id="btn-create" class="btn primary wide">ペアを作る</button>
         <div class="divider"><span>または</span></div>
         <form id="form-join">
-          <input id="input-code" inputmode="latin" autocomplete="off" autocapitalize="characters"
+          <input id="input-code" class="glass-input" inputmode="latin" autocomplete="off" autocapitalize="characters"
                  maxlength="6" placeholder="招待コード（6文字）">
-          <button class="wide" type="submit">コードで参加</button>
+          <button class="btn glass-btn wide" type="submit">コードで参加</button>
         </form>
       </div>
 
       <div id="pair-waiting" class="hidden">
-        <p>このコードを相手に送ってね</p>
+        <p class="muted">このコードを相手に送ってね</p>
         <div id="pair-code" class="code"></div>
-        <button id="btn-share" class="primary wide">コードを送る</button>
+        <button id="btn-share" class="btn primary wide"><svg class="icon"><use href="#i-share"/></svg>コードを送る</button>
         <p class="muted small"><span class="spinner inline"></span> 相手の参加を待っています…</p>
-        <button id="btn-cancel-pair" class="link">やめる</button>
+        <button id="btn-cancel-pair" class="btn link">やめる</button>
       </div>
 
       <p id="pair-error" class="error"></p>
-      <p id="install-hint" class="muted small hidden">
-        💡 先に Safari の共有ボタン →「ホーム画面に追加」をして、ホーム画面のアイコンから開いてからペアを作ってください。
+      <p id="install-hint" class="hint small hidden">
+        先に Safari の共有ボタン →「ホーム画面に追加」をして、ホーム画面のアイコンから開いてからペアを作ってください。
       </p>
     </div>
   </section>
@@ -69,30 +87,47 @@
     </div>
     <canvas id="canvas"></canvas>
 
-    <div id="status">
+    <div id="status" class="glass pill">
       <span id="status-dot"></span><span id="status-text">相手はオフライン</span>
     </div>
 
-    <div id="toolbar">
-      <button id="tool-clear" class="tool" aria-label="全部消す">✕</button>
-      <button id="tool-undo" class="tool" aria-label="1つ戻す">↶</button>
+    <div id="toolbar" class="glass">
+      <button id="tool-clear" class="tool" aria-label="全部消す"><svg class="icon"><use href="#i-trash"/></svg></button>
+      <button id="tool-undo" class="tool" aria-label="1つ戻す"><svg class="icon"><use href="#i-undo"/></svg></button>
+      <span class="sep"></span>
       <div id="colors"></div>
+      <span class="sep"></span>
       <button id="tool-size" class="tool" aria-label="太さ"><span id="size-dot"></span></button>
-      <button id="tool-eraser" class="tool" aria-label="消しゴム">⌫</button>
-      <button id="tool-menu" class="tool" aria-label="メニュー">⋯</button>
+      <button id="tool-eraser" class="tool" aria-label="消しゴム"><svg class="icon"><use href="#i-eraser"/></svg></button>
+      <button id="tool-menu" class="tool" aria-label="メニュー"><svg class="icon"><use href="#i-more"/></svg></button>
     </div>
 
-    <div id="sheet-backdrop" class="hidden"></div>
+    <div id="sheet-backdrop" class="backdrop hidden"></div>
     <div id="sheet" class="hidden">
-      <button id="menu-bg-partner" class="sheet-item">🖼️ 相手の背景を変える</button>
-      <button id="menu-bg-mine" class="sheet-item">🌄 自分の背景を変える</button>
-      <button id="menu-clock" class="sheet-item">🕒 時計を表示：<span id="menu-clock-state"></span></button>
-      <button id="menu-leave" class="sheet-item danger">ペアを解除する</button>
-      <button id="menu-close" class="sheet-item muted">閉じる</button>
+      <div class="sheet-group glass">
+        <button id="menu-bg-partner" class="sheet-item"><svg class="icon"><use href="#i-heart"/></svg>相手の背景を変える</button>
+        <button id="menu-bg-mine" class="sheet-item"><svg class="icon"><use href="#i-person"/></svg>自分の背景を変える</button>
+        <button id="menu-clock" class="sheet-item"><svg class="icon"><use href="#i-clock"/></svg>時計を表示<span id="menu-clock-state" class="sheet-value"></span></button>
+        <button id="menu-leave" class="sheet-item danger"><svg class="icon"><use href="#i-unlink"/></svg>ペアを解除する</button>
+      </div>
+      <button id="menu-close" class="sheet-close glass">閉じる</button>
     </div>
     <input id="file-input" type="file" accept="image/*" hidden>
-    <div id="toast" class="hidden"></div>
+    <div id="toast" class="glass pill hidden"></div>
   </section>
+
+  <!-- 確認ダイアログ -->
+  <div id="confirm" class="hidden">
+    <div class="backdrop"></div>
+    <div class="dialog glass" role="alertdialog" aria-modal="true">
+      <p id="confirm-title" class="dialog-title"></p>
+      <p id="confirm-text" class="dialog-text"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="btn glass-btn">キャンセル</button>
+        <button id="confirm-ok" class="btn glass-btn"></button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

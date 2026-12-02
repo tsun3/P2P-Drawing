@@ -544,7 +544,7 @@ async function undo() {
 }
 
 async function clearAll() {
-  if (!confirm('全部消しますか？（相手の画面からも消えます）')) return;
+  if (!await askConfirm('全部消しますか？', '相手の画面からも消えます', '消す', true)) return;
   strokes = [];
   live.clear();
   redraw();
@@ -574,7 +574,7 @@ $('menu-clock').addEventListener('click', () => {
 });
 $('menu-leave').addEventListener('click', async () => {
   closeSheet();
-  if (confirm('ペアを解除しますか？（もう一度つなぐには新しいコードが必要です）')) await leavePair();
+  if (await askConfirm('ペアを解除しますか？', 'もう一度つなぐには新しいコードが必要です', '解除する', true)) await leavePair();
 });
 
 // ---- 時計（ロック画面風） ----
@@ -586,6 +586,26 @@ function tickClock() {
 }
 function applyClock() {
   $('clock').classList.toggle('hidden', !store.get('clock', true));
+}
+
+// ---- 確認ダイアログ（ガラス） ----
+function askConfirm(title, text, okLabel = 'OK', danger = false) {
+  return new Promise((resolve) => {
+    const box = $('confirm');
+    $('confirm-title').textContent = title;
+    $('confirm-text').textContent = text;
+    $('confirm-ok').textContent = okLabel;
+    $('confirm-ok').classList.toggle('danger', danger);
+    box.classList.remove('hidden');
+    const done = (v) => {
+      box.classList.add('hidden');
+      $('confirm-ok').onclick = $('confirm-cancel').onclick = box.querySelector('.backdrop').onclick = null;
+      resolve(v);
+    };
+    $('confirm-ok').onclick = () => done(true);
+    $('confirm-cancel').onclick = () => done(false);
+    box.querySelector('.backdrop').onclick = () => done(false);
+  });
 }
 
 // ---- お知らせ表示 ----
